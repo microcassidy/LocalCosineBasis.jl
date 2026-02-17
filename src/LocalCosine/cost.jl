@@ -1,0 +1,111 @@
+export LPCost,CostTree
+
+abstract type AbstractCost end
+struct Cost
+    f::Function
+end
+
+function _normp(p::Int,v::AbstractVector{T},nrm::T=one(T)) where T <: Float64
+    _sum = zero(T)
+    for idx in eachindex(v)
+        _sum += ( abs(v[idx]) / nrm )^p
+    end
+    return _sum
+end
+
+struct LPCost <: AbstractCost
+    p::Int
+    cost::Function
+    LPCost(p::Int=2) = new(p,Base.Fix1(_normp,p))
+end
+(l::LPCost)(v::AbstractVector{Float64},nrm::Float64=1.0) = l.cost(v/nrm)
+
+
+function nodesum(m::Matrix{Float64},f::Function=identity)
+    out = lcbsimilarcosttree(m)
+    idxs = Stateful(eachindex(out))
+    for (idx,col) in eachcol(c)
+        nblocks = 2^(idx-1)
+        blocksize = div(N,2)
+        for b in 0:nblocks
+            out[popfirst!(idxs)] = sum(f,packet(c,idx-1,b))
+        end
+    end
+    return out
+end
+
+
+struct MallatCost <: AbstractCost
+function (f::MallatCost)(m::AbstractArray{Float64,3})
+    out = lcbsimilarcosttree(m)
+    idxs = Stateful(eachindex(out))
+    c = abs2.(m) |> x-> mean(dims = 3) |> x->dropdims(x,dims=3)
+    return nodesum(m,abs2)
+end
+
+
+
+lcbsimilarcosttree(arr::AbstractArray{T}) where T <: Float64 = zeros(T,2^size(arr,2) - 1)
+abstract type BinaryTree{T} <: AbstractVector{T} end
+
+CostTree(coef_tree::AbstractArray{Float64,3},c::MallatCost) = new{Float64,MallatCost}(c(coef_tree))
+
+# struct CostTree{Float64,M <: AbstractCost} <: BinaryTree{Float64}
+#     tr::Vector{Float64}
+#     function CostTree(coef_tree::AbstractArray{T},c::M = LPCost()) where {T <:Float64,M <:AbstractCost}
+#         (ndims(coef_tree) > 3 || ndims(coef_tree) == 1) && throw(error("ndims must be 2 or 3"))
+#         tr = lcbsimilarcosttree(coef_tree)
+#         cost!(tr,coef_tree,c)
+#         if ndims(coef_tree) == 3 && size(coef_tree,3) > 1
+#             tr /= size(coef_tree,3)
+#         end
+#         new{T,M}(tr)
+#     end
+# end
+
+Base.size(c::CostTree) = size(c.tr)
+Base.length(c::CostTree) = length(c.tr)
+Base.getindex(c::CostTree,idx::Int) = c.tr[idx]
+function cost!(cost_tr::Vector{T},coef_tree::AbstractArray{T,3},cost::C) where {T <: Float64, C <: AbstractCost}
+    for sl in eachslice(coef_tree,dims=3)
+        cost!(cost_tr,sl,cost)
+    end
+end
+function cost!(cost_tr::Vector{T},coef_tree::AbstractMatrix{T},cost_func::C) where {T <: Float64, C <: AbstractCost}
+    max_depth = size(coef_tree,2)-1
+    idxs  = Stateful(eachindex(cost_tr))
+    nrm = norm(coef_tree[:,1],2)
+    for d in 0:max_depth
+        nblocks = 2^d
+        for b in 0:nblocks-1
+            pkt = packet(coef_tree,d,b)
+            cost_tr[popfirst!(idxs)] += cost_func(packet(coef_tree,d,b),nrm)
+        end
+    end
+    @assert isempty(idxs)
+end
+
+function Base.show(io::IO,tr::T) where T <: BinaryTree
+    println(typeof(tr))
+    pptr(tr)
+end
+
+function pptr(arr::T, idx::Int=1, prefix::String="", is_last::Bool=true) where T <: BinaryTree
+    idx > length(arr) && return
+
+    println(prefix, is_last ? "└── " : "├── ", arr[idx])
+
+    left_idx = 2 * idx
+    right_idx = 2 * idx + 1
+
+    has_left = left_idx <= length(arr)
+    has_right = right_idx <= length(arr)
+
+    if has_left
+        pptr(arr, left_idx, prefix * (is_last ? "    " : "│   "), !has_right)
+    end
+
+    if has_right
+        pptr(arr, right_idx, prefix * (is_last ? "    " : "│   "), true)
+    end
+end
