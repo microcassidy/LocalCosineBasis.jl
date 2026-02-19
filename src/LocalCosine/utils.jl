@@ -8,9 +8,6 @@ function dyadic_length(i::Int64)
     end
 end
 
-parentindex(i::Int) = i >> 1
-isleft(i::Int) = isodd(i)
-isright(i::Int) = !isodd(i)
 
 function getrowrange(n::T, idx::T) where T<:Integer
     if idx == 1

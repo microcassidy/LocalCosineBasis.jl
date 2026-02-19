@@ -14,9 +14,7 @@ function dyadicgrid!(p::Plot,c::CoefTree)
         nblocks = 2^d
         blocksize = div(N,nblocks) |> Int64
         xs = (1:nblocks-1).* blocksize |> filter(x->!(x ∈ visited))
-        @info "xs:$xs"
         for x in xs
-            @info "x:$x"
             plot!(p,[x,x],[zero_offsets[d],y1],color=:gray,alpha=0.5)
             push!(visited,x)
         end
@@ -31,4 +29,22 @@ function plot(c::CoefTree{Float64})
         plot!(plt, col .+ zero_offsets[idx],color=:black,label=nothing)
     end
     return plt
+end
+
+export plot_costtree
+function plot_costtree(c::T) where{T <: BinaryTree}
+    levels = idxtolevel(length(c))
+    N = 1024
+    out = zeros(Float64,(levels+1,N))
+    for l in 0:levels
+        idxs = leveltoidxs(l)
+        block_size = div(N,length(idxs))
+        for b in 0:length(idxs)-1
+            v = c[b+begin]
+            rng = b*block_size+1:(b+1)*block_size
+            fill!(view(out,size(out,1)-l, rng),v)
+        end
+    end
+    heatmap(out)
+    yticks!(1:5,["level $x" for x in reverse(0:4)])
 end

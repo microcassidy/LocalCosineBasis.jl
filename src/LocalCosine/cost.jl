@@ -24,33 +24,42 @@ end
 function nodesum(m::Matrix{Float64},f::Function=identity)
     out = lcbsimilarcosttree(m)
     idxs = Stateful(eachindex(out))
-    for (idx,col) in eachcol(c)
-        nblocks = 2^(idx-1)
-        blocksize = div(N,2)
-        for b in 0:nblocks
-            out[popfirst!(idxs)] = sum(f,packet(c,idx-1,b))
+    N = size(m,1)
+    D = size(m,2) -1
+    for d in 0:D
+        nblocks = 2^d
+        for b in 0:nblocks-1
+            t = sum(f,packet(m,d,b))
+            out[popfirst!(idxs)] = sum(f,packet(m,d,b))
         end
     end
     return out
 end
 
 
-struct MallatCost <: AbstractCost
-function (f::MallatCost)(m::AbstractArray{Float64,3})
+
+export ShannonEntropy
+struct ShannonEntropy <: AbstractCost end
+pns(x_abs2::Float64,nrm::Float64) = x_abs2 / nrm
+pn(x::Float64,nrm::Float64) = abs2(x) / nrm
+_entropy(x::T,nrm::T) where {T <: Float64} = max(eps(T),pns(x,nrm)) |> pr-> -pr*log2(pr)
+function (f::ShannonEntropy)(m::AbstractArray{Float64,3})
     out = lcbsimilarcosttree(m)
-    idxs = Stateful(eachindex(out))
-    c = abs2.(m) |> x-> mean(dims = 3) |> x->dropdims(x,dims=3)
-    return nodesum(m,abs2)
+    v = abs2.(m) |> x-> mean(x,dims=3) |> x-> dropdims(x,dims=3)
+    nrm2 = sum(v[1,:])
+    f = Base.Fix{2}(_entropy,nrm2)
+    return nodesum(v,f)
 end
+
 
 
 
 lcbsimilarcosttree(arr::AbstractArray{T}) where T <: Float64 = zeros(T,2^size(arr,2) - 1)
 abstract type BinaryTree{T} <: AbstractVector{T} end
-
-CostTree(coef_tree::AbstractArray{Float64,3},c::MallatCost) = new{Float64,MallatCost}(c(coef_tree))
-
-# struct CostTree{Float64,M <: AbstractCost} <: BinaryTree{Float64}
+struct CostTree{Float64,T} <: BinaryTree{Float64} where T<:AbstractCost
+    tr::Vector{Float64}
+    CostTree(coef_tree::AbstractArray{Float64,3},method::T) where {T <: AbstractCost} = new{Float64,T}(method(coef_tree))
+end
 #     tr::Vector{Float64}
 #     function CostTree(coef_tree::AbstractArray{T},c::M = LPCost()) where {T <:Float64,M <:AbstractCost}
 #         (ndims(coef_tree) > 3 || ndims(coef_tree) == 1) && throw(error("ndims must be 2 or 3"))
@@ -66,6 +75,8 @@ CostTree(coef_tree::AbstractArray{Float64,3},c::MallatCost) = new{Float64,Mallat
 Base.size(c::CostTree) = size(c.tr)
 Base.length(c::CostTree) = length(c.tr)
 Base.getindex(c::CostTree,idx::Int) = c.tr[idx]
+Base.setindex(c::CostTree,v::Float64,i::Int) = setindex(c.tr,v,i)
+Base.setindex!(c::CostTree,v::Float64,i::Int) = setindex!(c.tr,v,i)
 function cost!(cost_tr::Vector{T},coef_tree::AbstractArray{T,3},cost::C) where {T <: Float64, C <: AbstractCost}
     for sl in eachslice(coef_tree,dims=3)
         cost!(cost_tr,sl,cost)

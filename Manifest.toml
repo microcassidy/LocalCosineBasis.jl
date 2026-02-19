@@ -2,7 +2,7 @@
 
 julia_version = "1.12.4"
 manifest_format = "2.0"
-project_hash = "b3e12da114e8c2c56741f1aaf13af76b9d0afa3c"
+project_hash = "e499f9ac2b54f472a87545558d3d0e59ddf96fd6"
 
 [[deps.AbstractFFTs]]
 deps = ["LinearAlgebra"]
@@ -461,7 +461,7 @@ uuid = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 version = "1.12.0"
 
 [[deps.LocalCosine]]
-deps = ["FFTW", "LinearAlgebra", "Plots"]
+deps = ["FFTW", "LinearAlgebra", "Plots", "Statistics"]
 path = "."
 uuid = "14b259e7-0bc0-4dd7-b0b9-378a46744f33"
 version = "1.0.0-DEV"

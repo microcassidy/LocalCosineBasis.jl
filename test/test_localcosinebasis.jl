@@ -1,29 +1,41 @@
 using LocalCosine
 import LocalCosine:foldedge!,unfoldedge!,fold!,unfold!,LeftPacket,RightPacket,CentrePacket
+using DataStructures
+using FFTW
 
 
-# function pretty_print_tree(arr::Vector{T}, idx::Int=1, prefix::String="", is_last::Bool=true) where T
-#     idx > length(arr) && return
+@testset "subtree" begin
+tr = trues(7)
+st = subtree(tr,2)
+@test st == [2,4,5]
+end
 
-#     println(prefix, is_last ? "└── " : "├── ", arr[idx])
+@testset "DCTIV" begin
+    function dctiv(x::Vector{Float64})
+        N = length(x)
+        sqrt(1/N)*FFTW.r2r(sqrt(2/40)*(1:10),FFTW.REDFT11)
+    end
 
-#     left_idx = 2 * idx
-#     right_idx = 2 * idx + 1
+    input = rand(Float64, 10)
+    ssq = sum(abs2,input)
+    F = dctiv(input)
+    F_ssq = sum(abs2,F)
+    @test F_ssq ≈ ssq
+end
 
-#     has_left = left_idx <= length(arr)
-#     has_right = right_idx <= length(arr)
+@testset "Orthonormal Bell" begin
+    lcb = LocalCosineBasis()
+    in = lcb.bell.interior
+    ext = lcb.bell.exterior
+    mid = ones(1024 - length(in) - length(ext))
+    sig = [ext;in;mid;reverse(in);reverse(ext)]
+    front = [ext;in]
+    back = reverse(front)
+    @test ≈(front.^2 + back.^2,ones(length(front));atol=1E-6)
+    savefig(plot(sig,title="Orthonormal Bell"),"bell.pdf")
+end
 
-#     if has_left
-#         pretty_print_tree(arr, left_idx, prefix * (is_last ? "    " : "│   "), !has_right)
-#     end
-
-#     if has_right
-#         pretty_print_tree(arr, right_idx, prefix * (is_last ? "    " : "│   "), true)
-#     end
-# end
-
-
-@testset "folding" begin
+@testset "01-folding" begin
     input = rand(Float64, 1024)
 
     lcb = LocalCosineBasis()
@@ -118,39 +130,38 @@ include("ecg_sig.jl")
 
     analysis_operator!(coef_tree,lcb,input)
 
-    Plots.closeall()
-    plt=plot()
-
-    cost = CostTree(coef_tree)
-    # @info cost
-
-    ct = CoefTree(coef_tree[:,:,1])
-    savefig(plot(ct),"coef_tree.pdf")
-
-    mallat_cost = CostTree(coef_tree,MallatCost())
-    @info mallat_cost
+    coef_tree2 = coef_tree .|> quantizedfloat |>collect
+    plt = plot(coef_tree2[:,:,1],title="2")
+    plt2 = plot(coef_tree[:,:,1],title="1")
+    savefig(plot(plt,plt2),"foo.pdf")
 
 
 
+    shannon_cost = CostTree(coef_tree,ShannonEntropy())
+    shannon_cost_q = CostTree(coef_tree2,ShannonEntropy())
 
-    # for (idx,col) in enumerate(eachcol(coef_tree[:,:,1]))
-    #     plt = plot!((idx-1)*1024+1:idx*1024,10*log10.(abs.(col)),label="L$(idx-1)",alpha=0.4)
-    # end
 
-    # xlims!((0,1024))
-    # savefig(plt,"decompostion_ecg.pdf")
+    bb = best_basis(shannon_cost)
+    bb_q = best_basis(shannon_cost_q)
 
-    # cost = cost_test(coef_tree)
-    # pretty_print_tree(cost)
-    # for (idx,col) in enumerate(eachcol(coef_tree[:,:,1]))
-    #     qs = quantile(10*log10.(abs.(col)), range(0, stop = 1, length = 5))
-    # end
+    @info bb
+    @info bb_q
 
-    # qs = Q78.(coef_tree[:,end,1])
-    # vs = Q78.(coef_tree[:,:,1])
 
-    # counts = map(x->counter(x),eachcol(vs))
-    # bb = bestbasistreeall(coef_tree, BB())
-    # p1 = plot_tfbdry2(bb)
-    # savefig(p1,"foo.pdf")
+    # qs = Q78.(coef_tree)
+    # ents = []
+    plot_costtree(shannon_cost_q) |> savefig("bar.pdf")
+
+
+    function ett(c::Accumulator{Int16,Int64})
+        N = sum(values(c))
+        e = 0
+        for cnt in values(c)
+            pr = cnt/N
+            e += -pr *log2(pr)
+        end
+        return e
+    end
+
+
 end
