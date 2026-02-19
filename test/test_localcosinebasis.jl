@@ -1,7 +1,6 @@
 using LocalCosine
 import LocalCosine:foldedge!,unfoldedge!,fold!,unfold!,LeftPacket,RightPacket,CentrePacket
 using DataStructures
-using FFTW
 
 
 @testset "subtree" begin
@@ -10,18 +9,6 @@ st = subtree(tr,2)
 @test st == [2,4,5]
 end
 
-@testset "DCTIV" begin
-    function dctiv(x::Vector{Float64})
-        N = length(x)
-        sqrt(1/N)*FFTW.r2r(sqrt(2/40)*(1:10),FFTW.REDFT11)
-    end
-
-    input = rand(Float64, 10)
-    ssq = sum(abs2,input)
-    F = dctiv(input)
-    F_ssq = sum(abs2,F)
-    @test F_ssq ≈ ssq
-end
 
 @testset "Orthonormal Bell" begin
     lcb = LocalCosineBasis()
@@ -85,6 +72,11 @@ end
             v = zeros(length(input)) #coefficient vector formed from best basis
 
             analysis_operator!(coef_tree,lcb,input)
+            @testset "energy conservation num blocks $nb" begin
+                for i in 0:nb-1
+                    @test sum(abs2,coef_tree[:,1,i+begin]) ≈ sum(abs2,input[1024*i+begin:(i+1)*1024])
+                end
+            end
 
             bestbasis_coefs!(v,coef_tree,bb)
             synthesis_operator!(output,v,lcb,bb)
@@ -127,7 +119,6 @@ include("ecg_sig.jl")
     v = zeros(length(input))
     output = zeros(length(input))
 
-
     analysis_operator!(coef_tree,lcb,input)
 
     coef_tree2 = coef_tree .|> quantizedfloat |>collect
@@ -150,7 +141,7 @@ include("ecg_sig.jl")
 
     # qs = Q78.(coef_tree)
     # ents = []
-    plot_costtree(shannon_cost_q) |> savefig("bar.pdf")
+    # plot_costtree(shannon_cost_q) |> savefig("bar.pdf")
 
 
     function ett(c::Accumulator{Int16,Int64})

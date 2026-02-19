@@ -71,7 +71,9 @@ function synthesis_operator!(out::Vector{Float64}, v::Vector{Float64},
                 fill!(lcb.packet.left,0)
                 fill!(lcb.packet.right,0)
                 F = lcb.dct_plans[ci]
-                set!(CentrePacket,lcb,F \ vw[ri])
+                # vw[ri] *= sqrt(2)
+                set!(CentrePacket,lcb,.5(F * vw[ri])*sqrt(2/length(ri)))
+        # out[(idx*block_size)+1:(idx+1)*block_size] = .5(ℱ * lcb.packet.centre)*sqrt(2/length(lcb.packet.centre))
 
                 unfold!(lcb)
                 ov[ri] += lcb.packet.centre

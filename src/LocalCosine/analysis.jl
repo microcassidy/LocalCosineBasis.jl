@@ -1,10 +1,4 @@
 const DEFAULT_BASIS_TOPLEVEL_LENGTH = 1024
-fftwsimilar(sz) = Array{Float64}(undef,sz...)
-
-
-function plan_dct_iv(n,max_depth::Integer)::Vector{r2rFFTWPlan}
-    plans::Vector{DCT_T} = [plan_r2r(fftwsimilar(n ÷ 2^j),REDFT11) for j in 0:max_depth]
-end
 
 function coefficient_tree(n::Int64,max_depth::Int64)
     Matrix{Float64}(undef, max_depth + 1)
@@ -55,7 +49,8 @@ function analysis_step!(out::AbstractVector{Float64},
         end
 
         fold!(lcb)
-        out[(idx*block_size)+1:(idx+1)*block_size] = ℱ * lcb.packet.centre
+                # vw[ri] *= #scaling for unitary transform
+        out[(idx*block_size)+1:(idx+1)*block_size] = .5(ℱ * lcb.packet.centre)*sqrt(2/length(lcb.packet.centre))
 
     end
 end

@@ -4,12 +4,13 @@ import Statistics:mean
 using Plots
 import Plots:plot,Plot
 using FFTW
-import FFTW:REDFT11,plan_r2r,r2rFFTWPlan,r2r
+import FFTW:REDFT11,plan_r2r,r2rFFTWPlan
 using LinearAlgebra
 using DataStructures:Queue
 # using DataStructures
 const DCT_T = r2rFFTWPlan{Float64,Vector{Int32},false,1,Tuple{Int64}}
 
+include("LocalCosine/dctiv.jl")
 include("LocalCosine/utils.jl")
 export LocalCosineBasis
 include("LocalCosine/datastructure.jl")
