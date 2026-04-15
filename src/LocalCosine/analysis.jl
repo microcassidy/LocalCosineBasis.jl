@@ -62,7 +62,7 @@ function analysis_operator(lcb::LocalCosineBasis,v::AbstractVector{Float64})
     coef_tree = Array{Float64}(undef, (lcb.N,lcb.J + 1, nblocks)) #(n, n_decompositions, n_blocks)
     analysis_operator!(coef_tree,lcb,v)
 end
-function analysis_operator!(coef_tree::Array{Float64,3}, lcb::LocalCosineBasis, v::AbstractVector{Float64})
+function analysis_operator!(coef_tree::AbstractArray{Float64,3}, lcb::LocalCosineBasis, v::AbstractVector{Float64})
     n,m,o = size(coef_tree)
     # @boundscheck checkbounds(v, 1:n*o,v)
     @assert m - 1 == lcb.max_depth "$m:$(lcb.max_depth)"

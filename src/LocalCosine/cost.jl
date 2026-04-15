@@ -21,7 +21,7 @@ end
 (l::LPCost)(v::AbstractVector{Float64},nrm::Float64=1.0) = l.cost(v/nrm)
 
 
-function nodesum(m::Matrix{Float64},f::Function=identity)
+function nodesum(m::AbstractMatrix{Float64},f::Function=identity)
     out = lcbsimilarcosttree(m)
     idxs = Stateful(eachindex(out))
     N = size(m,1)
@@ -30,7 +30,7 @@ function nodesum(m::Matrix{Float64},f::Function=identity)
         nblocks = 2^d
         for b in 0:nblocks-1
             t = sum(f,packet(m,d,b))
-            out[popfirst!(idxs)] = sum(f,packet(m,d,b))
+            out[popfirst!(idxs)] = t
         end
     end
     return out
@@ -42,15 +42,30 @@ export ShannonEntropy
 struct ShannonEntropy <: AbstractCost end
 pns(x_abs2::Float64,nrm::Float64) = x_abs2 / nrm
 pn(x::Float64,nrm::Float64) = abs2(x) / nrm
-_entropy(x::T,nrm::T) where {T <: Float64} = max(eps(T),pns(x,nrm)) |> pr-> -pr*log2(pr)
-function (f::ShannonEntropy)(m::AbstractArray{Float64,3})
-    out = lcbsimilarcosttree(m)
-    v = abs2.(m) |> x-> mean(x,dims=3) |> x-> dropdims(x,dims=3)
-    nrm2 = sum(v[1,:])
-    f = Base.Fix{2}(_entropy,nrm2)
-    return nodesum(v,f)
+
+function _entropy(x::T,ssq::T) where {T <: Float64}
+    pr = max(eps(T),abs2(x)/ssq)
+    -pr*log2(pr)
 end
 
+function (f::ShannonEntropy)(m::AbstractArray{Float64,3})
+    out = lcbsimilarcosttree(m)
+
+    # v = abs2.(m) |> x-> dropdims(x,dims=3)
+    nrm2 = sum(abs2,m[:,1])
+
+
+    f = Base.Fix{2}(_entropy,nrm2)
+    return nodesum(dropdims(m,dims=3),f)
+end
+
+export L1Cost
+struct L1Cost <: AbstractCost end
+function (f::L1Cost)(m::AbstractArray{Float64,3})
+    out = lcbsimilarcosttree(m)
+    nrm = norm(m[:,1],2)
+    return nodesum(dropdims(m,dims=3)/nrm,abs)
+end
 
 
 
@@ -58,7 +73,11 @@ lcbsimilarcosttree(arr::AbstractArray{T}) where T <: Float64 = zeros(T,2^size(ar
 abstract type BinaryTree{T} <: AbstractVector{T} end
 struct CostTree{Float64,T} <: BinaryTree{Float64} where T<:AbstractCost
     tr::Vector{Float64}
-    CostTree(coef_tree::AbstractArray{Float64,3},method::T) where {T <: AbstractCost} = new{Float64,T}(method(coef_tree))
+    function CostTree(coef_tree::AbstractArray{Float64,3},method::T) where {T <: AbstractCost}
+        v = method(coef_tree)
+        @assert all(v.>0)
+        new{Float64,T}(v)
+    end
 end
 #     tr::Vector{Float64}
 #     function CostTree(coef_tree::AbstractArray{T},c::M = LPCost()) where {T <:Float64,M <:AbstractCost}

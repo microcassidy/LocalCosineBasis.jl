@@ -34,4 +34,5 @@ end
     end
 end
 include("test_localcosinebasis.jl")
+include("test_tree.jl")
 end

@@ -8,7 +8,6 @@ function dyadic_length(i::Int64)
     end
 end
 
-
 function getrowrange(n::T, idx::T) where T<:Integer
     if idx == 1
         return 1:n
@@ -90,7 +89,6 @@ function packet(tr::AbstractMatrix{Float64},d::Int64,b::Int64)
     N = size(tr,1)
     npackets = 2^d
     packet_length = div(N,npackets)
-
     rng = b*packet_length+1:(b+1)*packet_length
     return view(tr,rng,d+1)
 end

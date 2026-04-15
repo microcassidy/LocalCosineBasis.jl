@@ -107,7 +107,7 @@ include("ecg_sig.jl")
     # rng = Xoshiro(seed)
 
     input = Float64.(ecg_data)
-    input /= norm(input,2)
+    # input /= norm(input,2)
 
     lcb = LocalCosineBasis()
     _cost = zeros(Float64,2^(lcb.max_depth+1)- 1)
@@ -129,6 +129,7 @@ include("ecg_sig.jl")
 
 
     shannon_cost = CostTree(coef_tree,ShannonEntropy())
+    @info shannon_cost
     shannon_cost_q = CostTree(coef_tree2,ShannonEntropy())
 
 
@@ -142,6 +143,19 @@ include("ecg_sig.jl")
     # qs = Q78.(coef_tree)
     # ents = []
     # plot_costtree(shannon_cost_q) |> savefig("bar.pdf")
+    Plots.closeall()
+    plt = plot_bestbasis(bb)
+    xs = range(0,1,1024)
+    plot!(plt,xs,input,title="Local Cosine Basis: best basis segmentation",xlabel="time [s]")
+    r = [minimum(input),maximum(input)] .|> abs |> maximum
+    ylims!(-r,r)
+
+    max_depth = map(i->LocalCosine.isterminal(bb,i),eachindex(bb)) |> findall |> maximum |> LocalCosine.idxtolevel
+    # plot_tree!(plt,bb,-5+(max_depth+2),1000.0)
+    savefig(plt,"best_basis_segmentation.pdf")
+
+    bb_coefficients = bb_decomposition(coef_tree[:,:,1],bb)
+
 
 
     function ett(c::Accumulator{Int16,Int64})
@@ -153,6 +167,24 @@ include("ecg_sig.jl")
         end
         return e
     end
+    bb_coefficient_entropy = Q78.(bb_coefficients) |> counter |> ett
+    plt1 = plot(bb_coefficients)
+    plt3 = plot(10*log10.(abs2.(quantizedfloat.(bb_coefficients))),title="quantized signal db")
+    plt2 = plot(10*log10.(abs2.(bb_coefficients)),title="energy db")
+
+    qfs = quantizedfloat.(bb_coefficients)
+    nrm = norm(qfs,2)
+    normalized = qfs/nrm
+    cdf = accumulate(+,normalized)
+
+
+    plot4 = plot()
+
+
+
+    savefig(plot(plt1,plt2,plt3),"ecg_bb_decomposition.pdf")
+    @info "best basis coefficient entropy: $bb_coefficient_entropy"
+
 
 
 end
